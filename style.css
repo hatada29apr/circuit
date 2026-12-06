@@ -570,8 +570,13 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; background: var
 .ex-title { margin: 2px 0 6px; font-family: var(--font-head); font-weight: var(--head-w); font-size: 32px; line-height: 1.25; }
 .ex-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: var(--muted); font-size: 13px; }
 .ex-level { display: inline-flex; align-items: center; gap: 7px; }
-.ex-figure { margin: 0 0 16px; border-radius: var(--r-lg); overflow: hidden; background: var(--surface-2); }
-.ex-figure img { display: block; width: 100%; height: auto; }
+/* 動作図：線画を透過マスク2枚で持ち、線＝文字色・注意点＝アクセント色で塗る（1枚の絵で両テーマに馴染ませる） */
+.ex-figure { margin: 0 0 18px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.ex-art { position: relative; aspect-ratio: 3 / 2; }
+.ex-art i { position: absolute; inset: 0; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.ex-line { background: var(--text); }
+.ex-mark { background: var(--accent); }
+.ex-fig { padding: 10px 14px 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.6; color: var(--accent); }
 .ex-summary { font-size: 15px; margin: 0 0 8px; }
 .ex-h {
   margin: 22px 0 8px; font-size: 11px; font-weight: 800; letter-spacing: .16em; color: var(--muted);

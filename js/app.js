@@ -3,7 +3,7 @@ import { Presets, Settings, Tracks, requestPersist, allTracks, isBundled } from 
 import { EXERCISES, AREAS, CATS, SAFETY, TEMPLATES, findExercise, getExercise } from './exercises.js';
 import * as A from './audio.js';
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.3.0';
 
 let app = document.getElementById('app');
 const TEST = new URLSearchParams(location.search).has('test');
@@ -766,7 +766,10 @@ function exerciseBody(e) {
       <h1 class="ex-title">${esc(e.name)}</h1>
       <div class="ex-meta"><span>${esc(e.parts)}</span><span class="ex-level">${levelBars(e.level)}${LEVEL_NAME[e.level]}</span></div>
     </div>
-    ${e.image ? `<figure class="ex-figure"><img src="${esc(e.image)}" alt="${esc(e.name)} のやり方" loading="lazy"></figure>` : ''}
+    ${e.image ? `<figure class="ex-figure" role="img" aria-label="${esc(e.name)} の動作図。${esc(e.fig || '')}">
+        <div class="ex-art"><i class="ex-line" style="--m:url('${esc(e.image)}.line.webp')"></i><i class="ex-mark" style="--m:url('${esc(e.image)}.mark.webp')"></i></div>
+        ${e.fig ? `<figcaption class="ex-fig">${esc(e.fig)}</figcaption>` : ''}
+      </figure>` : ''}
     <p class="ex-summary">${esc(e.summary)}</p>
     <h2 class="ex-h">やり方</h2>
     <ol class="ex-steps">${e.steps.map((t, i) => `<li><span class="num">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol>

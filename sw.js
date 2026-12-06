@@ -1,6 +1,6 @@
 // オフライン用。アプリ本体を端末に保存し、通信なしでも開けるようにする。
 // 版を上げるときは CACHE と js/app.js の VERSION を必ず揃える（検証/check.mjs が照合する）。
-const CACHE = 'circuit-1.2.1';
+const CACHE = 'circuit-1.3.0';
 // 同梱曲は版と切り離して保存する（版を上げるたびに 23MB を取り直さない。更新を軽く・確実にするため）
 const MUSIC = 'circuit-music';
 const SHELL = [
@@ -62,6 +62,13 @@ self.addEventListener('fetch', e => {
           e.waitUntil(fetch(url.href, { cache: 'reload' })
             .then(r => (r.ok && r.status === 200 ? caches.open(MUSIC).then(c => c.put(url.href, r)) : null))
             .catch(() => {}));
+        }
+        // 動作図（img/）は一度見たら保存する（全種目で約0.9MB。本体の取り込みを重くしないため最初には入れない）
+        if (url.pathname.includes('/img/')) {
+          return fetch(e.request).then(r => {
+            if (r.ok && r.status === 200) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); }
+            return r;
+          });
         }
         return fetch(e.request);
       })
