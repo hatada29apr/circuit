@@ -3,7 +3,7 @@ import { Presets, Settings, Tracks, requestPersist, allTracks, isBundled } from 
 import { EXERCISES, AREAS, CATS, SAFETY, TEMPLATES, findExercise, getExercise } from './exercises.js';
 import * as A from './audio.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 
 let app = document.getElementById('app');
 const TEST = new URLSearchParams(location.search).has('test');
@@ -1015,6 +1015,8 @@ route();
 
 if ('serviceWorker' in navigator && !TEST && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // 起動のたびに、同梱曲で未保存のものを裏でそろえてもらう（本体の更新とは切り離してある）
+  navigator.serviceWorker.ready.then(r => { if (r.active) r.active.postMessage('sync-music'); }).catch(() => {});
   // 新しい版が有効になったら読み直す（旧版の HTML と新版の部品が混ざらないように）。
   // 初回の導入時と、トレーニング中は読み直さない（中断させない）
   const hadController = !!navigator.serviceWorker.controller;

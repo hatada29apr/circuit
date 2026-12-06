@@ -1,6 +1,8 @@
 // オフライン用。アプリ本体を端末に保存し、通信なしでも開けるようにする。
 // 版を上げるときは CACHE と js/app.js の VERSION を必ず揃える（検証/check.mjs が照合する）。
-const CACHE = 'circuit-1.2.0';
+const CACHE = 'circuit-1.2.1';
+// 同梱曲は版と切り離して保存する（版を上げるたびに 23MB を取り直さない。更新を軽く・確実にするため）
+const MUSIC = 'circuit-music';
 const SHELL = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/engine.js', 'js/store.js', 'js/audio.js', 'js/exercises.js',
@@ -8,28 +10,45 @@ const SHELL = [
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 
-// 同梱のサンプル曲も入れておく（一覧は music/index.json）。曲が取れなくてもアプリ本体の導入は止めない
-async function precacheMusic(c) {
-  try {
-    const list = await (await fetch('music/index.json', { cache: 'no-cache' })).json();
-    await Promise.all((Array.isArray(list) ? list : []).filter(t => t && t.file)
-      .map(t => c.add(new Request('music/' + encodeURIComponent(t.file), { cache: 'reload' })).catch(() => {})));
-  } catch { /* 曲なし */ }
-}
 self.addEventListener('install', e => {
-  // cache: 'reload'＝ブラウザの HTTP キャッシュを通さず、必ず最新を取る（版を上げても古い中身が入らないように）
-  e.waitUntil(caches.open(CACHE).then(async c => {
-    await c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })));
-    await precacheMusic(c);
-  }).then(() => self.skipWaiting()));
+  // 本体だけを入れる（約 0.2MB）。cache: 'reload'＝HTTP キャッシュを通さず必ず最新を取る
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== MUSIC).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
+
+/**
+ * 同梱曲をそろえる。一覧にあって未保存（またはサイズ違い）の曲だけ取りに行き、一覧から外れた曲は消す。
+ * アプリが起動するたびに頼まれる（message 'sync-music'）。保存済みなら一覧を1回取るだけで終わる
+ */
+async function syncMusic() {
+  let list;
+  try { list = await (await fetch('music/index.json', { cache: 'no-cache' })).json(); } catch { return; } // オフラインなら何もしない
+  if (!Array.isArray(list)) return;
+  const c = await caches.open(MUSIC);
+  const want = new Map(list.filter(t => t && t.file).map(t => [new URL('music/' + encodeURIComponent(t.file), self.registration.scope).href, t]));
+  for (const req of await c.keys()) if (!want.has(req.url)) await c.delete(req);
+  for (const [url, t] of want) {
+    const hit = await c.match(url);
+    const len = hit && Number(hit.headers.get('content-length'));
+    if (hit && (!t.size || !len || len === t.size)) continue;
+    try {
+      const r = await fetch(url, { cache: 'reload' });
+      if (r.ok && r.status === 200) await c.put(url, r);
+    } catch { /* 次の起動でまた試す */ }
+  }
+}
+self.addEventListener('message', e => {
+  if (e.data === 'sync-music') e.waitUntil(syncMusic());
+});
+
 // 保存済みを先に返す。無いものだけ取りに行く（外部への通信は発生しない作り）
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
@@ -41,7 +60,7 @@ self.addEventListener('fetch', e => {
         const url = new URL(e.request.url);
         if (url.pathname.includes('/music/') && !url.pathname.endsWith('.json')) {
           e.waitUntil(fetch(url.href, { cache: 'reload' })
-            .then(r => (r.ok && r.status === 200 ? caches.open(CACHE).then(c => c.put(url.href, r)) : null))
+            .then(r => (r.ok && r.status === 200 ? caches.open(MUSIC).then(c => c.put(url.href, r)) : null))
             .catch(() => {}));
         }
         return fetch(e.request);
